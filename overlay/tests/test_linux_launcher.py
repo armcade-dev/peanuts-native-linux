@@ -298,6 +298,11 @@ class AppRunSettings(unittest.TestCase):
                 (self.pack / 'game.tsv').write_text(rows); got = self.run_with(conf, **env)[0]
                 self.assertEqual((got.get('DM_VK_PSO_ASYNC'), got.get('PN_SHADERWATCH')), want)
 
+    def test_a_profile_s_background_shaders_off_gives_way_to_the_game_s_own_settings_alone(self):   # the game draws wrong with them: on for every game leaves it out
+        (self.pack / 'game.tsv').write_text('recommend\tany\tpso_async=off\n'); every = self.conf / 'settings.env'
+        every.write_text('DM_VK_PSO_ASYNC=2\n'); self.assertEqual(self.run_with()[0]['DM_VK_PSO_ASYNC'], '0')
+        every.write_text('DM_VK_PSO_ASYNC=0\n'); self.assertEqual(self.run_with('DM_VK_PSO_ASYNC=2\n')[0]['DM_VK_PSO_ASYNC'], '2')
+
     def test_ram_saver_is_off_only_with_memory_and_zram(self):
         G, page = 1 << 20, os.sysconf('SC_PAGESIZE') // 1024; big = int(10.9 * G)   # (/proc/swaps: a device's size less the page of its swap header)
         for mem, swaps, conf, env, want in ((big, [('/dev/zram0', 11 * G - page)], '', {}, '0'), (big, [('/dev/zram0', 4 * G - page)], '', {}, '0'),
