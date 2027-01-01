@@ -29,7 +29,14 @@ endforeach()
 
 file(GLOB HOST_C CONFIGURE_DEPENDS ${HOST}/*.c)
 list(REMOVE_ITEM HOST_C ${HOST}/hle_movie_avc.c)
-list(APPEND HOST_C ${HOST}/plat/plat_android.c ${HOST}/plat/movie_avc_android.c ${HOST}/plat/front_android.c)
+# Movies: H.264 and AAC on FFmpeg's libavcodec, when NX_FFMPEG names its include/ and lib/. Without it the Android files are built against linux/shim's AMediaCodec,
+# which has no decoder: no pictures, and a game that waits for a movie's pictures stops there (Mario Kart 8 Deluxe's menus)
+set(NX_FFMPEG "" CACHE PATH "include/libavcodec and lib/libavcodec.a, lib/libavutil.a of FFmpeg for the target (linux/build-ffmpeg.sh)")
+set(MOVIE_AVC_C ${HOST}/plat/movie_avc_android.c)
+if(NX_FFMPEG)
+  set(MOVIE_AVC_C ${HOST}/plat/movie_avc_ffmpeg.c)
+endif()
+list(APPEND HOST_C ${HOST}/plat/plat_android.c ${MOVIE_AVC_C} ${HOST}/plat/front_android.c)
 set(NX_COOP_VENDOR_DIR "${TP}/pokopia-coop" CACHE PATH "The portable co-op module's sources")
 set(NX_COOP_VENDOR 0)
 if(EXISTS "${NX_COOP_VENDOR_DIR}/coop.h")
@@ -40,6 +47,10 @@ if(EXISTS "${NX_COOP_VENDOR_DIR}/coop.h")
 endif()
 file(GLOB HOST_ANDROID_C CONFIGURE_DEPENDS ${HOST}/android/*.c)
 list(REMOVE_ITEM HOST_ANDROID_C ${HOST}/android/jni_android.c)   # no Java launcher
+if(NX_FFMPEG)
+  list(REMOVE_ITEM HOST_ANDROID_C ${HOST}/android/aac_android.c)
+  list(APPEND HOST_ANDROID_C ${HOST}/plat/aac_ffmpeg.c)
+endif()
 list(APPEND HOST_C ${HOST_ANDROID_C})
 # PEANUTS begin(linux): the Peanuts host sources, as app/host/CMakeLists.txt adds them (not peanuts_jni.c: no Java launcher). The companion is off on Linux (no second
 # screen): its reader and runtime are built and stay idle without a companion package. engine/peanuts/linux/include: <android/log.h> and <jni.h> for these sources only
@@ -148,3 +159,9 @@ set_source_files_properties(${VKA_C} PROPERTIES COMPILE_OPTIONS -O2)
 # -rdynamic: the host looks some of its own symbols up by name (dlsym); the tables it collects are read through __start_ / __stop_
 target_link_options(nxhost PRIVATE -rdynamic -Wl,--allow-shlib-undefined)
 target_link_libraries(nxhost PRIVATE vpx dav1d zstddec SDL3 xcb m dl z pthread)   # libvulkan is opened at run time (vka_dev.c)
+if(NX_FFMPEG)
+  target_include_directories(nxhost PRIVATE ${NX_FFMPEG}/include)
+  target_link_libraries(nxhost PRIVATE ${NX_FFMPEG}/lib/libavcodec.a ${NX_FFMPEG}/lib/libavutil.a m)
+  # -rdynamic above would export FFmpeg's symbols too, and another libavcodec loaded into the process could bind to them
+  target_link_options(nxhost PRIVATE -Wl,--exclude-libs,libavcodec.a:libavutil.a)
+endif()

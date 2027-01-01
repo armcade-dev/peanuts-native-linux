@@ -22,6 +22,7 @@ Upstream's release at the commit in [`upstream-commit`](upstream-commit), plus:
 |---|---|
 | The AppImage carries the packer | Preparing a game needs no network and no installed tool, takes `.nsp`/`.xci` too, runs without a window (`--prepare`) and translates shaders on every core |
 | ARMv8.2-A, separate debug information | For Snapdragon 865 and later; `nxhost_generic.debug` ships separately: 15 MB less to download |
+| H.264 and AAC movies | FFmpeg's decoders, as in Banana Native: without them Mario Kart 8 Deluxe stops at a menu that waits for a movie |
 
 To take a later state of the pull request: in a clone that has both, `git diff --binary $(cat pr130-commit) <new head> --
 linux engine/peanuts/linux`, apply it here with `git apply --3way --directory=overlay`, and update `pr130-commit`.

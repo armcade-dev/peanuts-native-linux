@@ -21,8 +21,10 @@ stay open for a while.
 Works: the Vulkan replay on Turnip, sound (SDL3 audio, PipeWire), gamepads, touch and rumble (SDL3), saves, `.nup` game
 files and their add-ons, the replay's selftest (`--vk-selftest`).
 
-Missing: H.264 / AAC (no AMediaCodec: `linux/shim/shim_media.c` is a stub; Mario Kart World's intros and cutscenes play
-without it), motion sensors (SDL3 can read a pad's own gyro, but the Odin 2 Pro's built-in pad exposes none on this image), host
+Movies: H.264 pictures and AAC sound are decoded on the CPU by FFmpeg's libavcodec, linked in (`linux/build-ffmpeg.sh`,
+`engine/host/plat/movie_avc_ffmpeg.c`, `aac_ffmpeg.c`); pictures that are not 8-bit 4:2:0 are not shown.
+
+Missing: motion sensors (SDL3 can read a pad's own gyro, but the Odin 2 Pro's built-in pad exposes none on this image), host
 unit tests run on Linux, and the run-time shader layer's builds ("shaders are built while you play", `peanuts-docs/development/android/SHADERS.md`): the host
 writes the layer's requests (`DM_VK_LAYER`), but on Android the app runs `packer/shader_layer.py` for them while the game
 plays, and nothing on Linux does that yet. So a game prepared on Linux gets the whole shader set, as before 0.3.40 (a pack made

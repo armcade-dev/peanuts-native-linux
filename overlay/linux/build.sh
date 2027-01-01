@@ -10,4 +10,7 @@ if [ ! -f "$ROOT/$SYS/include/SDL3/SDL.h" ]; then
   [ -f "$ROOT/linux/build/sdl3/out/include/SDL3/SDL.h" ] || "$ROOT/linux/build-sdl3.sh" >/dev/null
   SYS=linux/build/sdl3/out
 fi
-nx_run "cmake -S linux/host -B linux/build/$GAME -G Ninja -DCMAKE_TOOLCHAIN_FILE=/src/linux/host/aarch64-clang.cmake -DGAME=$GAME -DNX_SYSROOT=/src/$SYS >/dev/null && ninja -C linux/build/$GAME $*"
+# FFmpeg's H.264 and AAC decoders, linked in (linux/build-ffmpeg.sh); NX_NO_FFMPEG=1 builds the host without them (no H.264 pictures, no AAC sound)
+FF=
+[ "${NX_NO_FFMPEG:-0}" = 1 ] || { FF=$("$ROOT/linux/build-ffmpeg.sh"); FF=/src/$FF; }   # (its folder is named by version, checksum and decoders: another of them is another build)
+nx_run "cmake -S linux/host -B linux/build/$GAME -G Ninja -DCMAKE_TOOLCHAIN_FILE=/src/linux/host/aarch64-clang.cmake -DGAME=$GAME -DNX_SYSROOT=/src/$SYS -DNX_FFMPEG=$FF >/dev/null && ninja -C linux/build/$GAME $*"

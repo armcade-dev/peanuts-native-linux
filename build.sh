@@ -51,11 +51,11 @@ git -C "$SRC" -c user.name=build -c user.email=build@localhost commit -q -m "Pea
 git -C "$SRC" tag -f "v$VERSION" >/dev/null
 [ -z "$X64" ] || exec "$SRC/linux/peanuts/pack-tools.sh" x64
 # (upstream's script goes on after a host that did not compile: not with the one of the last build)
-rm -f "$SRC/linux/build/generic/nxhost_generic" "$HERE"/dist/PeanutsNative-*
+rm -f "$SRC/linux/build/generic/nxhost_generic" "$HERE"/dist/PeanutsNative-* "$HERE"/dist/ffmpeg-*
 "$SRC/linux/peanuts/build-appimage.sh"
 mkdir -p "$HERE/dist"; out="PeanutsNative-$VERSION-aarch64.AppImage"
 cp "$SRC/linux/build/appimage/$out" "$SRC/linux/build/appimage/AppDir/usr/share/peanutsnative/games.tsv" \
-  "$SRC/linux/build/appimage/nxhost_generic.debug" "$HERE/dist/"
+  "$SRC/linux/build/appimage/nxhost_generic.debug" "$SRC"/linux/build/ffmpeg/ffmpeg-*.tar.xz "$HERE/dist/"   # (FFmpeg's source: the host links it)
 git -C "$SRC" archive --prefix="PeanutsNative-$VERSION/" HEAD | xz -T0 -6 > "$HERE/dist/PeanutsNative-$VERSION-source.tar.xz"
 (cd "$HERE/dist" && sha256sum "$out" > "$out.sha256")
 echo "built: $HERE/dist/$out"
