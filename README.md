@@ -83,7 +83,8 @@ An ARMv8.2-A CPU (Snapdragon 865 or later), glibc 2.38, libstdc++ of GCC 13, lib
 | Game | Where | Result |
 |---|---|---|
 | Metroid Dread 2.1.0 | AYN Odin 3, ArmadaOS (Mesa 26.3.1) | Prepared in 60 s. 60 fps over the first 5 minutes of play; saves, and goes on after a suspend |
-| Mario Kart 8 Deluxe 4.0.1 | The same | Prepared from its `.nup` in 143 s. Starts, 60 fps in its demo; not played yet |
+| Mario Kart 8 Deluxe 4.0.1 | The same | Prepared from its `.nup` in 143 s. Menus with their movies, 60 fps; no race played yet |
+| Metroid Prime Remastered 1.0.0 | The same | Prepared from its `.nsp`. Title and menu movies (1600×900, 3 ms a picture), 60 fps; not played further |
 | Hades II 1.0 | arm64 AppImage under qemu, preparing only | The same pack as with the x64 tools |
 | Pokémon: Let's Go, Pikachu! 1.0.2 | x64 tools, preparing only | 11,160 shaders valid |
 
