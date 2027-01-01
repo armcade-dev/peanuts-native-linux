@@ -150,6 +150,30 @@ index 6f05eb84fdd7406f87c990e3b0fb4b33dd9be7bb..e162986c2f3dce3a9e685bc6b09ce7a5
              upgrade_keys(srcs | {n: coll / f'{n}.nro' for n in pack_nros(out) if coll and (coll / f'{n}.nro').is_file()} | mod_nros(a.mod_nro)[0], out, g, xmod_files)   # | the mods' NROs   # xmod_files. Before the copy below replaces the game.tsv an earlier key was made with (a rewrite run did it in rewrite)
          shutil.copyfile(g.dir / 'game.tsv', out / 'game.tsv')
          place_cheats(g, out)
+diff --git a/scripts/pack_dump.py b/scripts/pack_dump.py
+index 2290bad..622b9f1 100644
+--- a/scripts/pack_dump.py
++++ b/scripts/pack_dump.py
+@@ -160,15 +160,16 @@ def nup_scan(path):
+         if not 0 < (index := dlc_index(p.title_id, app)) <= 2000: raise Error(f'{path}: add-on {p.title_id:016X} is not a DLC of {app:016X}')
+         if p.romfs == nup.NONE: raise Error(f'{path}: add-on {p.title_id:016X} has no RomFS')
+         dlc[app0 + 0x1000 + index] = pkg(p, '/romfs')   # app0, the application's (program N's add-ons are the application's)
+-    if str(n.path).endswith('.nsp'):   # NSP Box writes each DLC, and each version of the game, as an NSP of its own: the ones beside the game's that are of it (found by their content, whatever they are called)
+-        for f in sorted(Path(n.path).parent.glob('*.nsp')):
++    kind = Path(n.path).suffix   # a .nup's add-ons in .nup files of their own too, but not another version of the game: that is the chosen file's
++    if kind in ('.nsp', '.nup'):   # NSP Box writes each DLC, and each version of the game, as an NSP of its own: the ones beside the game's that are of it (found by their content, whatever they are called)
++        for f in sorted(Path(n.path).parent.glob('*' + kind)):
+             if str(f) == n.path: continue
+             try: m = nup.open_nup(f)
+             except (nup.Error, OSError): continue
+             for p in m.packages:
+                 if p.kind == nup.ADDON and 0 < (index := dlc_index(p.title_id, app)) <= 2000 and p.romfs != nup.NONE:
+                     dlc.setdefault(app0 + 0x1000 + index, romfs.Path(f'{m.path}:{p.selector}/romfs'))   # app0
+-                elif p.kind == nup.UPDATE and p.title_id == app and p.exefs != nup.NONE and p.romfs != nup.NONE:   # another version of the game, a snapshot of its own
++                elif kind == '.nsp' and p.kind == nup.UPDATE and p.title_id == app and p.exefs != nup.NONE and p.romfs != nup.NONE:   # another version of the game, a snapshot of its own
+                     vers.setdefault(p.version, romfs.Path(f'{m.path}:{p.selector}'))
+     return app, vers, dlc
+ 
 diff --git a/scripts/peanuts_build.py b/scripts/peanuts_build.py
 index 5d35ff067b0f93b59fd33a878cf87a9c3dd1ad77..bbb0bcef9f80c39863a875da9e55fc668a2a9e3f 100755
 --- a/scripts/peanuts_build.py

@@ -269,6 +269,17 @@ class AppRunSettings(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return dict(l.split('=', 1) for l in (self.tmp / 'env').read_text().splitlines()), (self.tmp / 'data/banananative/launcher.log').read_text()
 
+    def test_add_on_links_name_the_file_that_holds_the_add_on(self):
+        """pack.tsv's aoc rows: the file the row names, beside the game file, when it is there; else the game's own. A file someone put there stays"""
+        game, dlc, nsp = (self.tmp / n for n in ('Game.nup', 'Game DLC.nup', 'Game: more.nsp')); aoc = self.tmp / 'data/banananative' / self.GAME / 'aoc'; aoc.mkdir(parents=True)
+        for f in (game, dlc, nsp): f.touch()
+        (self.conf / f'{self.GAME}.nup').write_text(f'{game}\n'); (aoc / '9.nup').symlink_to(nsp); (aoc / '5.nup').write_text('mine')
+        rows = {1: dlc.name, 2: game.name, 3: 'Gone.nup', 4: nsp.name, 5: dlc.name}
+        with open(self.pack / 'pack.tsv', 'a') as f: f.write(''.join(f'aoc\t{n}\t{v}:addon/0100AAAA0000100{n}/romfs\n' for n, v in rows.items()))
+        self.run_with()
+        self.assertEqual({f.name: os.readlink(f) if f.is_symlink() else f.read_text() for f in aoc.iterdir()},
+                         {'1.nup': str(dlc), '2.nup': str(game), '3.nup': str(game), '4.nsp': str(nsp), '5.nup': 'mine'})
+
     def test_docked_reaches_the_host_as_a_number(self):
         for conf, env, want in (('', {}, '0'), ('DM_OPMODE=handheld\n', {}, '0'), ('DM_OPMODE=docked\n', {}, '1'), ('DM_OPMODE=1\n', {}, '1'), ('DM_OPMODE=0\n', {}, '0'),
                                 ('', {'DM_OPMODE': 'docked'}, '1'), ('DM_OPMODE=docked\n', {'DM_OPMODE': '0'}, '0')):
