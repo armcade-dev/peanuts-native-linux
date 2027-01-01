@@ -72,6 +72,13 @@ write_settings() { mkdir -p "$CONF"
 #NX_OVERLAY_CONFIG=fps,frametime,cpu_temp,gpu_temp,ram,position=top-right
 #   What the overlay shows and where (MangoHud's settings; position: top-left, top-right, bottom-left, bottom-right).
 
+# ---- Shaders ------------------------------------------------------------------------------------------------------
+#DM_VK_PSO_ASYNC=2
+#   Shaders the game needs for the first time are made in the background: parts of the picture can be missing for a moment.
+#   0 = the picture stops until each one is made. Default: 2 (threads), 0 for the few games that draw wrong with it.
+#PN_SHADERWATCH=1
+#   Remembers the shaders each run used and makes them before the game starts the next time. 0 = off. Default: 1.
+
 # ---- Memory -------------------------------------------------------------------------------------------------------
 #DM_MEM_FILEBACK=1
 #   RAM saver: keeps part of the game's data in a file on the storage instead of in memory. 1 = on, 0 = off. On slow storage
@@ -289,7 +296,7 @@ setdef() { eval "[ -n \"\${$1+x}\" ]" || export "$1=$2"; }
 loadenv() { [ -f "$1" ] || return 0
   while IFS= read -r l || [ -n "$l" ]; do l=${l%%#*}; k=${l%%=*}; v=${l#*=}
     k=$(printf %s "$k" | tr -d ' \t'); v=$(printf %s "$v" | sed 's/^[ \t]*//; s/[ \t]*$//')
-    case "$k" in DM_*|NX_*|SDL_*|NXHOST_*) [ "$l" != "$k" ] && setdef "$k" "$v" ;; esac
+    case "$k" in DM_*|NX_*|PN_*|SDL_*|NXHOST_*) [ "$l" != "$k" ] && setdef "$k" "$v" ;; esac
   done < "$1"; }
 loadenv "$CONF/$ID.env"; loadenv "$CONF/settings.env"
 setdef DM_VK_PRUNE_MS 3   # texture cache evictions spread over frames: all at once they froze a frame for about a second
@@ -321,6 +328,11 @@ if gt fps_decouple; then
 elif gt fps_limit; then [ -n "$cap" ] && setdef DM_FPS_LIMIT "$cap"
 elif [ -n "$cap" ]; then setdef DM_FPS_TARGET "$cap"; fi
 [ "${NX_HOLD60:-0}" = 1 ] && gt fps_steps && setdef DM_FPS_HOLD60 1
+# Shaders the game draws with for the first time, as the Android app's defaults. Background pipelines: made on two threads while their draws are left out, not
+# with the picture stopped, but for the games whose profile says off (game.tsv recommend). Measured with no cache in Mario Kart 8 Deluxe's demo race (Snapdragon
+# 8 Elite): about 10 long frames, the longest 0.2 s, against 41 and 1.3 s. Learn shaders while playing: the next start makes those a run used before the game begins
+if awk -F'\t' '$1=="recommend" && $2=="any" && (" " $3 " ") ~ / pso_async=off /{f=1} END{exit !f}' "$PACK/game.tsv" 2>/dev/null; then setdef DM_VK_PSO_ASYNC 0; else setdef DM_VK_PSO_ASYNC 2; fi
+setdef PN_SHADERWATCH 1
 # 3D resolution of a game whose engine takes it as arguments (game.tsv scene_arg <name> <scale or -> <arguments with {s}> <label>; Star Fox): the chosen row's
 # arguments, {s} replaced by its scale, go to the host as DM_GAME_ARGS_ADD (engine/host/main.c), as SceneRes.argLine does on Android
 if [ -n "${NX_SCENE:-}" ]; then
