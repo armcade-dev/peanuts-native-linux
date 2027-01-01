@@ -1,0 +1,31 @@
+linux: the host for ARMv8.2-A, its debug information apart
+---
+diff --git a/linux/host/aarch64-clang.cmake b/linux/host/aarch64-clang.cmake
+index 157ad4a..0431e32 100644
+--- a/linux/host/aarch64-clang.cmake
++++ b/linux/host/aarch64-clang.cmake
+@@ -8,3 +8,6 @@ set(CMAKE_ASM_COMPILER_TARGET aarch64-linux-gnu)
+ set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+ set(CMAKE_CXX_COMPILER clang++)   # PEANUTS(linux): the companion runtime (engine/peanuts/rt) is C++
+ set(CMAKE_CXX_COMPILER_TARGET aarch64-linux-gnu)   # PEANUTS(linux)
++# The CPU the host and the importer are compiled for: ARMv8.2-A, which every handheld able to run these games has (Snapdragon 865 and later), so atomics are
++# single instructions and not calls that choose one. Here and not in CMAKE_C_FLAGS_INIT, which a build folder made before does not read again
++add_compile_options(-march=armv8.2-a+rcpc+dotprod+fp16)
+diff --git a/linux/peanuts/pn_appdir.sh b/linux/peanuts/pn_appdir.sh
+index 1712162..2b1c2ab 100644
+--- a/linux/peanuts/pn_appdir.sh
++++ b/linux/peanuts/pn_appdir.sh
+@@ -17,6 +17,13 @@ if [ -x "$APPDIR/usr/bin/nxhost_generic" ]; then
+   done
+   echo "generic host: $n titles${skip:+; no profile made for:$skip}"
+ fi
++# The host's debug information, five sixths of it, goes to a file of its own beside the AppDir: gdb and addr2line find it by its name
++if [ -x "$APPDIR/usr/bin/nxhost_generic" ]; then
++  . "$ROOT/linux/common.sh"
++  nx_run "set -e; cd '${APPDIR#"$ROOT"/}/usr/bin'; d=../../../nxhost_generic.debug
++    llvm-objcopy --only-keep-debug --compress-debug-sections=zlib nxhost_generic \$d
++    llvm-objcopy --strip-debug --add-gnu-debuglink=\$d nxhost_generic" || { echo "[RED] the host's debug information was not split"; exit 1; }
++fi
+ # The packer, whole (linux/peanuts/pack-tools.sh): Prepare downloads and installs nothing. -a: with other file times the packer would
+ # build its helpers again, which a device cannot
+ mkdir -p "$APPDIR/usr/share/peanutsnative"

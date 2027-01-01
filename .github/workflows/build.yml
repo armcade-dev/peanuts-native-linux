@@ -1,0 +1,89 @@
+name: Build
+
+# Builds the AppImage with build.sh and checks it on an arm64 machine, as an artifact of the run. A pushed tag
+# v<upstream's>-r<n> publishes it as a pre-release.
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v[0-9]*-r[0-9]*"]
+    paths-ignore: ["**.md", LICENSE] # (not looked at for tags)
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        run: sudo apt-get -y update && sudo apt-get -y install --no-install-recommends libarchive-tools
+
+      - name: Build
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    name: Check on arm64
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+
+      - run: ./check.sh dist
+
+  publish:
+    name: Publish
+    needs: check
+    if: github.ref_type == 'tag' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+
+      - name: Release
+        run: |
+          upstream=${TAG%-r*}
+          test -f "dist/PeanutsNative-${TAG#v}-aarch64.AppImage" # (built as this tag's, not as a commit's)
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --prerelease \
+            --title "Peanuts Native $TAG (Linux aarch64, unofficial)" \
+            --notes "Unofficial Linux aarch64 build of [Peanuts Native $upstream](https://github.com/igawa6/peanuts-native/releases/tag/$upstream). Report problems here, not upstream. Its source is upstream's commit in \`upstream-commit\` with the patches and \`build.sh\` of this repository at this tag. \`games.tsv\` lists the games it can prepare and their versions."
