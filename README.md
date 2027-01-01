@@ -31,12 +31,14 @@ On an x86_64 Linux machine with Docker, git, curl, `bsdtar` and Python 3:
 
 ### Release
 
-CI builds every push and checks the AppImage on an arm64 machine. A tag publishes it:
+CI builds every push and checks the AppImage on an arm64 machine. A tag publishes it as a pre-release:
 
 ```sh
 git tag -a v0.2.3-1-r1 -m "Peanuts Native v0.2.3-1, build 1"   # <upstream's tag>-r<our build of it>
 git push origin v0.2.3-1-r1
 ```
+
+Once it is tried enough: `gh release edit <tag> --prerelease=false --latest`.
 
 For a new upstream release, put its commit in `upstream-commit`, build, and try a game on a device before tagging.
 
