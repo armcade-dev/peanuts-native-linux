@@ -17,6 +17,13 @@ if [ -x "$APPDIR/usr/bin/nxhost_generic" ]; then
   done
   echo "generic host: $n titles${skip:+; no profile made for:$skip}"
 fi
+# The host's debug information, five sixths of it, goes to a file of its own beside the AppDir: gdb and addr2line find it by its name
+if [ -x "$APPDIR/usr/bin/nxhost_generic" ]; then
+  . "$ROOT/linux/common.sh"
+  nx_run "set -e; cd '${APPDIR#"$ROOT"/}/usr/bin'; d=../../../nxhost_generic.debug
+    llvm-objcopy --only-keep-debug --compress-debug-sections=zlib nxhost_generic \$d
+    llvm-objcopy --strip-debug --add-gnu-debuglink=\$d nxhost_generic" || { echo "[RED] the host's debug information was not split"; exit 1; }
+fi
 # The packer, whole (linux/peanuts/pack-tools.sh): Prepare downloads and installs nothing. -a: with other file times the packer would
 # build its helpers again, which a device cannot
 mkdir -p "$APPDIR/usr/share/peanutsnative"
