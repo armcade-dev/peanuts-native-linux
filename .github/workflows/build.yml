@@ -86,4 +86,4 @@ jobs:
             --verify-tag \
             --prerelease \
             --title "Peanuts Native $TAG (Linux aarch64, unofficial)" \
-            --notes "Unofficial Linux aarch64 build of [Peanuts Native $upstream](https://github.com/igawa6/peanuts-native/releases/tag/$upstream). Report problems here, not upstream. Its source is upstream's commit in \`upstream-commit\` with the patches and \`build.sh\` of this repository at this tag. \`games.tsv\` lists the games it can prepare and their versions."
+            --notes "Unofficial Linux aarch64 build of [Peanuts Native $upstream](https://github.com/igawa6/peanuts-native/releases/tag/$upstream). Report problems here, not upstream. Its source is upstream's commit in \`upstream-commit\` with \`overlay/\`, \`patches/\` and \`build.sh\` of this repository at this tag. \`games.tsv\` lists the games it can prepare and their versions."

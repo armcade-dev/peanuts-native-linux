@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the community AppImage: Peanuts Native at the commit pinned in upstream-commit, the patches of patches/ applied, then its AppImage build
+# Builds the community AppImage: Peanuts Native at the commit pinned in upstream-commit, with the files of overlay/ and the edits of patches/, then its AppImage build
 # (linux/peanuts/build-appimage.sh: Docker, on an x86_64 Linux machine; curl, git, bsdtar and Python 3 too).
 #   ./build.sh [upstream ref]        a branch, tag or full commit hash instead of the pinned one
 #   ./build.sh --tools-x64           only the packer, for this computer: build/src/linux/build/pack-tools/x64/prepare.sh
@@ -23,6 +23,11 @@ git -C "$SRC" fetch -q --depth 1 origin "$REF"
 git -C "$SRC" checkout -q -f --detach FETCH_HEAD
 git -C "$SRC" clean -fdq -e linux/build   # (upstream's build cache is kept)
 BASE=$(git -C "$SRC" rev-parse HEAD)
+# Files of ours that upstream has now too (its own linux/, once pull request 130 is in): to be compared and dropped here, not copied over upstream's
+OURS=$(cd "$HERE/overlay" && find . -type f -o -type l); for f in $OURS; do
+  [ ! -e "$SRC/$f" ] || { echo "[RED] upstream has overlay/${f#./} too"; exit 1; }
+done
+cp -a "$HERE/overlay/." "$SRC/"
 for p in "$HERE"/patches/*.patch; do
   echo "== $(basename "$p")"; git -C "$SRC" apply "$p"   # (one that no longer applies stops the build)
 done
