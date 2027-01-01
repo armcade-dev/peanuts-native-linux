@@ -14,6 +14,8 @@ instead of 146, the same library byte for byte.
 
 pack_run.py, pack_swap.py, common.sh and xlate-nuget.sha512 are Banana
 Native's (linux/ at 18b5f7c9), the last with two packages more.
+The games it can prepare, with the versions of each, are listed in
+usr/share/peanutsnative/games.tsv (linux/peanuts/games_list.py).
 ---
 diff --git a/linux/Dockerfile b/linux/Dockerfile
 index e0ba81a..b445d9a 100644
@@ -112,12 +114,43 @@ index 4752318..826139b 100755
 +"$ROOT/linux/peanuts/pack-tools.sh" arm64   # what Prepare runs, copied into the AppImage by pn_appdir.sh
  [ "${PN_STAGE_ONLY:-0}" = 1 ] && { echo "staged: $ST"; exit 0; }
  sh "$B" $IDS
+diff --git a/linux/peanuts/games_list.py b/linux/peanuts/games_list.py
+new file mode 100644
+index 0000000..e2f839f
+--- /dev/null
++++ b/linux/peanuts/games_list.py
+@@ -0,0 +1,25 @@
++#!/usr/bin/env python3
++# The games an AppImage can prepare and run, one a line, for a frontend to tell before it starts anything:
++#   games_list.py <AppDir>     <title ID> TAB <versions: numbers, by commas> TAB <the same as the game shows them, ?: not known> TAB <name>
++# A version is the one of the update a file holds (0: none): those scripts/peanuts_build.py accepts, its check_profile's rule. Left out: a title without a host
++# in the AppDir, and a collection's own programs (an ID that does not end in 000), which Prepare does not take
++import re, sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++
++
++def row(tid):
++    name, builds = '', {}
++    for line in (ROOT / 'games' / tid / 'game.tsv').read_text(encoding='utf-8').splitlines():
++        f = line.split('\t')
++        if f[0] == 'name' and len(f) > 1: name = name or f[1].strip()
++        if f[0] == 'build' and len(f) > 2 and re.fullmatch(r'v\d+', f[1]): builds[int(f[1][1:])] = f[2].strip()
++    if not name or not builds: raise SystemExit(f'[RED] games/{tid}/game.tsv: no name or no build row')
++    if any(',' in d for d in builds.values()): raise SystemExit(f'[RED] games/{tid}/game.tsv: a comma in a version')
++    return '\t'.join((tid, ','.join(map(str, sorted(builds))), ','.join(builds[v] or '?' for v in sorted(builds)), name))
++
++
++print('# title_id\tversions\tdisplay_versions\tname')
++for host in sorted(Path(sys.argv[1], 'usr/bin').glob('nxhost_*000')):
++    print(row(host.name.removeprefix('nxhost_')))
 diff --git a/linux/peanuts/pack-tools.sh b/linux/peanuts/pack-tools.sh
 new file mode 100755
-index 0000000..e6569c7
+index 0000000..74d322d
 --- /dev/null
 +++ b/linux/peanuts/pack-tools.sh
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,106 @@
 +#!/bin/sh
 +# Everything Prepare needs, as one folder that runs from a read-only AppImage: nothing is downloaded, built or installed on the device.
 +#   linux/peanuts/pack-tools.sh [arm64|x64]     → linux/build/pack-tools/<cpu>/ (x64: to prepare, and to test this folder, on a computer)
@@ -171,6 +204,8 @@ index 0000000..e6569c7
 +"$D/venv/bin/python" -m pip -q install --disable-pip-version-check --require-hashes --only-binary :all: --python-version 3.14 --implementation cp \
 +  --abi cp314 --abi abi3 --abi none --platform manylinux_2_28_$M --platform manylinux_2_17_$M --platform manylinux2014_$M \
 +  --no-compile --target "$O/python/lib/python3.14/site-packages" -r "$ROOT/linux/tools/pack-requirements.txt"
++# (zbic, GPL-2.0, is for the user to install, as app/NOTICE.md says: libzbicdec, below, takes its place. pip has nothing to install)
++rm -rf "$O"/python/lib/python3.14/site-packages/zbic* "$O"/python/lib/python3.14/site-packages/pip*
 +DM_TABLES_STORE="$ROOT/$B/tables" python3 -B "$ROOT/scripts/tables.py" get
 +cp -r "$ROOT/$B/tables/." "$O/tables/"
 +
@@ -202,6 +237,7 @@ index 0000000..e6569c7
 +nx_run "set -e
 +  sh packer/vk_android_spv_native/build.sh $R/lib/libdmsh_spvn.so $CC
 +  sh packer/rwspin_native/build.sh $R/lib/libdmsh_rwspin.so $CC
++  sh third_party/zstd-zbic/build.sh $R/lib/libzbicdec.so $CC
 +  command -v patch >/dev/null || { echo '[RED] the image has no patch'; exit 1; }
 +  sh third_party/ooz/build.sh $R/src/.build/ooz/unoodle clang++ --target=$T -fuse-ld=lld -static-libstdc++ -static-libgcc
 +  mkdir -p $R/src/.build/pymod
@@ -524,10 +560,10 @@ index 0000000..8006411
 +
 +if __name__ == '__main__': sys.exit(main(sys.argv[1:]))
 diff --git a/linux/peanuts/pn_appdir.sh b/linux/peanuts/pn_appdir.sh
-index a0c2a43..d6beb74 100644
+index a0c2a43..1712162 100644
 --- a/linux/peanuts/pn_appdir.sh
 +++ b/linux/peanuts/pn_appdir.sh
-@@ -17,3 +17,7 @@ if [ -x "$APPDIR/usr/bin/nxhost_generic" ]; then
+@@ -17,3 +17,12 @@ if [ -x "$APPDIR/usr/bin/nxhost_generic" ]; then
    done
    echo "generic host: $n titles${skip:+; no profile made for:$skip}"
  fi
@@ -535,6 +571,11 @@ index a0c2a43..d6beb74 100644
 +# build its helpers again, which a device cannot
 +mkdir -p "$APPDIR/usr/share/peanutsnative"
 +cp -a "$ROOT/linux/build/pack-tools/arm64" "$APPDIR/usr/share/peanutsnative/packer"
++python3 -B "$ROOT/linux/peanuts/games_list.py" "$APPDIR" > "$APPDIR/usr/share/peanutsnative/games.tsv" || { echo "[RED] the list of games was not made"; exit 1; }
++# Licences, and where the source is (SOURCE and THIRD-PARTY-NOTICES.md: written by the repository that builds this)
++DOC="$APPDIR/usr/share/doc/peanutsnative"; mkdir -p "$DOC"
++cp "$ROOT/app/NOTICE.md" "$DOC/"; cp "$ROOT/third_party/zerofg/LICENSE" "$DOC/Apache-2.0.txt"; cp "$ROOT/linux/build/sdl3/src/LICENSE.txt" "$DOC/SDL3.txt"
++for f in SOURCE THIRD-PARTY-NOTICES.md; do [ ! -f "$ROOT/linux/peanuts/$f" ] || cp "$ROOT/linux/peanuts/$f" "$DOC/"; done
 diff --git a/linux/peanuts/pn_launcher.py b/linux/peanuts/pn_launcher.py
 index 0b5cccb..63f98a5 100644
 --- a/linux/peanuts/pn_launcher.py
@@ -625,10 +666,10 @@ index 0000000..e406458
 +fi
 diff --git a/linux/peanuts/prepare.sh b/linux/peanuts/prepare.sh
 new file mode 100644
-index 0000000..bc2b1f7
+index 0000000..83ffa74
 --- /dev/null
 +++ b/linux/peanuts/prepare.sh
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,76 @@
 +#!/bin/sh
 +# Prepares a game with what the AppImage carries (linux/peanuts/pack-tools.sh): no window, no download, nothing installed.
 +#   prepare.sh <game file> [update or DLC file ...]
@@ -683,7 +724,7 @@ index 0000000..bc2b1f7
 +  now=$(stat -c '%n %s %Y' "$@" | sort); [ "$now" = "$(cat "$REC" 2>/dev/null)" ] || { force=--force-nup; rm -f "$REC"; } ;; esac
 +TEXT=-; [ -z "$PN_WINDOW" ] || TEXT="Preparing $(basename "$1")..."
 +export PN_WORK_DIR="$OUT-work" DM_SPLIT_DIRECT="${DM_SPLIT_DIRECT:-1}" DMSH_VK_ZSTD_LEVEL="${DMSH_VK_ZSTD_LEVEL:-6}" DMSH_VK_PROCS="${DMSH_VK_PROCS:-$n}" DMSH_VK_XLATE_J="${DMSH_VK_XLATE_J:-$n}" \
-+  XLATE="$T/lib/libdmsh_xlate.so" SPIRV_VAL="$T/lib/libSPIRV-Tools-shared.so" DMSH_VK_SPVN="$T/lib/libdmsh_spvn.so" DM_REWRITE_NATIVE="$T/lib/libdmsh_rwspin.so" \
++  XLATE="$T/lib/libdmsh_xlate.so" SPIRV_VAL="$T/lib/libSPIRV-Tools-shared.so" DMSH_VK_SPVN="$T/lib/libdmsh_spvn.so" DM_REWRITE_NATIVE="$T/lib/libdmsh_rwspin.so" DM_ZBIC_LIB="$T/lib/libzbicdec.so" \
 +  DM_TABLES_STORE="$T/tables" DM_PACKER_COMMIT="$(cut -c1-12 "$T/commit")"
 +# shellcheck disable=SC2086  # $inh is a command and its options, $force one or none
 +[ -z "$stop" ] || { "$PY" "$T/pack_swap.py" drop "$ST"; stopped; }
@@ -700,6 +741,10 @@ index 0000000..bc2b1f7
 +[ $rc != 75 ] || stopped
 +[ -z "$got" ] || [ "$got" = "$ID" ] || die "$(basename "$1") is not the game its name says: its title ID is $got, not $ID. Nothing was changed."
 +[ -n "$ok" ] || { echo "Preparing failed. The last lines of its log ($LOG):" >&2; grep -v '^progress' "$LOG" | tail -6 >&2; exit 1; }
++# Where the .nup is, as AppRun remembers the one chosen in its dialog: started from Steam it has only the pack, and nobody to ask
++case "$1" in *.[nN][uU][pP]) NUP=$1 ;; *) NUP="$NUPS/$(sed -n 's/^romfs\t\(.*\.nup\):.*/\1/p' "$OUT/pack.tsv" | head -1)" ;; esac
++C="${XDG_CONFIG_HOME:-$HOME/.config}/peanutsnative"
++[ ! -f "$NUP" ] || { mkdir -p "$C" && printf '%s\n' "$NUP" > "$C/$ID.nup"; } || echo "The place of the game file was not saved in $C." >&2
 +echo "done: $OUT"
 diff --git a/linux/tools/xlate-nuget.sha512 b/linux/tools/xlate-nuget.sha512
 new file mode 100644
