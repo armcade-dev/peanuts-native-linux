@@ -17,3 +17,12 @@ if [ -x "$APPDIR/usr/bin/nxhost_generic" ]; then
   done
   echo "generic host: $n titles${skip:+; no profile made for:$skip}"
 fi
+# The packer, whole (linux/peanuts/pack-tools.sh): Prepare downloads and installs nothing. -a: with other file times the packer would
+# build its helpers again, which a device cannot
+mkdir -p "$APPDIR/usr/share/peanutsnative"
+cp -a "$ROOT/linux/build/pack-tools/arm64" "$APPDIR/usr/share/peanutsnative/packer"
+python3 -B "$ROOT/linux/peanuts/games_list.py" "$APPDIR" > "$APPDIR/usr/share/peanutsnative/games.tsv" || { echo "[RED] the list of games was not made"; exit 1; }
+# Licences, and where the source is (SOURCE and THIRD-PARTY-NOTICES.md: written by the repository that builds this)
+DOC="$APPDIR/usr/share/doc/peanutsnative"; mkdir -p "$DOC"
+cp "$ROOT/app/NOTICE.md" "$DOC/"; cp "$ROOT/third_party/zerofg/LICENSE" "$DOC/Apache-2.0.txt"; cp "$ROOT/linux/build/sdl3/src/LICENSE.txt" "$DOC/SDL3.txt"
+for f in SOURCE THIRD-PARTY-NOTICES.md; do [ ! -f "$ROOT/linux/peanuts/$f" ] || cp "$ROOT/linux/peanuts/$f" "$DOC/"; done

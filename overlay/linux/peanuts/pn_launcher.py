@@ -369,6 +369,17 @@ def install(g):
         end_job(self)
     Window.stop_now = stop_now
 
+    TOOLS = os.path.join(APPDIR, 'usr/share/peanutsnative/packer/prepare.sh')   # the packer the AppImage carries (linux/peanuts/prepare.sh)
+    def prepare_carried(self, nup, i):   # Banana Native's prepare without its download of the pack tools
+        if subprocess.run(['pgrep', '-f', '[u]sr/bin/nxhost_'], stdout=subprocess.DEVNULL).returncode == 0:
+            QMessageBox.warning(self, 'PeanutsNative', 'A game is running. Close it first: preparing needs the memory.'); return
+        self.busy, self.nup, self.out = i, nup, os.path.join(PACKS, i)
+        self.log = os.path.join(PE, f'window-{i}.log'); os.makedirs(PE, exist_ok=True); os.makedirs(PACKS, exist_ok=True)   # (prepare-<ID>.log is prepare.sh's)
+        self.refresh(); self.bar.setRange(0, 0); self.step.setText('Reading the game file…')
+        env = {'PN_NUP_DIR': NUPDIR, 'PN_PACKS': PACKS, 'NX_KEYS': keys_file() or ''}
+        open(self.log, 'w').close()
+        self.start('exec env ' + ' '.join(f'{k}={shq(v)}' for k, v in env.items()) + ' sh ' + ' '.join(shq(f) for f in [TOOLS] + (self.pn_files or [nup])), self.pack_done)
+
     bn_prepare = Window.prepare
     def prepare(self, nup, *args, **kw):   # (Banana Native's prepare takes nup, and in later launchers a 'full' choice too: passed on as given)
         if is_game(nup):
@@ -384,13 +395,31 @@ def install(g):
                 with open(self.pn_record, encoding='utf-8') as r: before = r.read().splitlines()
             except OSError: before = None
             self.pn_force = before is not None and before != self.pn_files
+            if os.path.isfile(TOOLS): return prepare_carried(self, nup, i)
             nup = nup + f'#[{i}]'   # (Banana Native's prepare reads the title from the name)
-        else: self.pn_files = None
+        else:
+            self.pn_files = None
+            if os.path.isfile(TOOLS): return prepare_carried(self, nup, ID_RE.search(os.path.basename(nup)).group(1).upper())
         return bn_prepare(self, nup, *args, **kw)
     Window.prepare = prepare
 
+    def done_carried(self, ok):   # Banana Native's pack_done with the pack already in its place (prepare.sh)
+        with open(self.log, errors='replace') as f: ok = ok and any(l.startswith('done: ') for l in f)   # (kde-inhibit exits 0 whatever its command did)
+        self.logf.close()
+        if not ok: return self.failed('Preparing failed.')
+        subprocess.run([g['SELF'], '--install'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        name = g['tsv'](os.path.join(self.out, 'pack.tsv')).get('name', self.busy)
+        self.busy = None; self.proc = None; self.refresh()
+        print(f'prepared: {name}', flush=True)
+        if os.environ.get('NX_LAUNCHER_YES') == '1': return
+        if g['steam_shortcut'] and name + g['STEAM_SUFFIX'] not in g['in_steam']() and \
+           QMessageBox.question(self, 'PeanutsNative', f'{name} is ready to play.\n\nAdd it to Steam too, to play it from Game Mode?') == QMessageBox.StandardButton.Yes:
+            self.add_steam(os.path.basename(self.out), name)
+        else: QMessageBox.information(self, 'PeanutsNative', f'{name} is ready to play.')
+
     bn_pack_done = Window.pack_done
     def pack_done(self, ok):
+        if os.path.isfile(TOOLS): return done_carried(self, ok)   # (prepare.sh keeps its own record of the files)
         files, rec = getattr(self, 'pn_files', None), getattr(self, 'pn_record', None)
         r = bn_pack_done(self, ok)
         if ok and files and rec and os.path.isfile(os.path.join(self.out, 'pack.tsv')):

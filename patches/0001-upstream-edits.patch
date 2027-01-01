@@ -2,8 +2,9 @@ Edits of upstream's own files
 
 What the Linux host and its AppImage (overlay/) need changed in upstream's
 files: the Vulkan side takes the surface of the Linux window, and the docs
-name the Linux build. From igawa6/peanuts-native pull request 130. Drop it
-when a release has that.
+name the Linux build, from igawa6/peanuts-native pull request 130; and the
+packer's work folder can be named (PN_WORK_DIR), for a game on a read-only
+disk. Drop what a release has.
 ---
 diff --git a/.gitignore b/.gitignore
 index 1c2b07831feb18f0538b2ad4cb3df31144c6d2df..8d213b82efccfa45e78b3015087e7d15bdf9cdb5 100644
@@ -127,3 +128,38 @@ index 7b936435890a137b20368cc7f3c783a50910ad37..f4f8dfbf8d6cccbfd0eb1bbadc736454
  | [development.md](development.md) | The engine's developer guide: building, the packing script's options, running games on the Mac, the regression harness, default gates |
  | [app/README.md](../../app/README.md) | The Android part: the launcher, the host, building the APK, GPU drivers |
  | [android/TESTING.md](android/TESTING.md) | Testing on a device: installing, logs, switches, saves |
+diff --git a/scripts/pack_android.py b/scripts/pack_android.py
+index 6f05eb84fdd7406f87c990e3b0fb4b33dd9be7bb..e162986c2f3dce3a9e685bc6b09ce7a55d016213 100755
+--- a/scripts/pack_android.py
++++ b/scripts/pack_android.py
+@@ -1591,7 +1591,7 @@ def main():
+             if gaps: raise Error(f'--keep-code: the rewrite step has not finished for {", ".join(gaps)} in {out}: run the rewrite step again')
+             print('  modules kept as they are (--keep-code)')
+         else:
+-            work = folder.parent / f'{app:016X}-work'
++            work = Path(os.environ.get('PN_WORK_DIR') or folder.parent / f'{app:016X}-work')   # PEANUTS(linux): linux/peanuts/prepare.sh names it, for a .nup on a read-only drive
+             game_nros = collect_nros(exe, romfs, work, a.in_process)
+             modnros, modnro_rows = mod_nros(a.mod_nro)   # NROs from mods
+             nros = game_nros | modnros
+@@ -1604,7 +1604,7 @@ def main():
+             place_nros(nro_manifest(work, game_nros), out, modnro_rows)   # modnro_rows. A refused-only collection too (nro_manifest)
+         if a.code_only: print(f'done: the modules in {out} (--code-only: pack.tsv and the shaders unchanged)'); return
+         if a.keep_code:
+-            coll = collected_nros(folder.parent / f'{app:016X}-work')   # the collected NROs the keys were made from, when this machine collected them
++            coll = collected_nros(Path(os.environ.get('PN_WORK_DIR') or folder.parent / f'{app:016X}-work'))   # the collected NROs the keys were made from, when this machine collected them
+             upgrade_keys(srcs | {n: coll / f'{n}.nro' for n in pack_nros(out) if coll and (coll / f'{n}.nro').is_file()} | mod_nros(a.mod_nro)[0], out, g, xmod_files)   # | the mods' NROs   # xmod_files. Before the copy below replaces the game.tsv an earlier key was made with (a rewrite run did it in rewrite)
+         shutil.copyfile(g.dir / 'game.tsv', out / 'game.tsv')
+         place_cheats(g, out)
+diff --git a/scripts/peanuts_build.py b/scripts/peanuts_build.py
+index 5d35ff067b0f93b59fd33a878cf87a9c3dd1ad77..bbb0bcef9f80c39863a875da9e55fc668a2a9e3f 100755
+--- a/scripts/peanuts_build.py
++++ b/scripts/peanuts_build.py
+@@ -677,7 +677,7 @@ def main():
+             pack_extra += ['--version', str(parse_version(args.update))]
+ 
+     if 'DM_UE_DECODE' in pc:   # the folder the split decodes the Unreal archives into, kept beside the shader package and reused while the paks are the same
+-        ue = target.resolve().parent / f'{app}-work' / 'android-shaders' / 'ue_shaders'
++        ue = Path(os.environ.get('PN_WORK_DIR') or target.resolve().parent / f'{app}-work') / 'android-shaders' / 'ue_shaders'   # PEANUTS(linux): linux/peanuts/prepare.sh names it, for a .nup on a read-only or exFAT drive
+         pc['DM_UE_DECODE'] = str(ue)
+         if not args.dry_run: ue.parent.mkdir(parents=True, exist_ok=True)
+     pymod, why = build_nxyaz0()   # shader_split.py's Yaz0 in C, in the folder an Unreal game's _nxaes is in too

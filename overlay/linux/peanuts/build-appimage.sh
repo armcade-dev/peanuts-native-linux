@@ -43,7 +43,7 @@ sed -i -e "s|ROOT=\$(cd \"\$(dirname \"\$0\")/../..\" \&\& pwd); HERE=\"\$ROOT/l
        -e "s|^VER=.*|VER='$VER'|" \
        -e "s|\${NX_SOURCE_URL:-https://git.eden-emu.dev/moceure/PeanutsNative}|$URL|" \
        -e "s|rsvg-convert -w 256 -h 256 \"\$ROOT/app/images/logo.svg\" -o \"\$APPDIR/peanutsnative.png\"|cp \"\$ROOT/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png\" \"\$APPDIR/peanutsnative.png\"|" \
-       -e "s|cp \"\$HERE/launcher.py\" \"\$HERE/steam_shortcut.py\"|cp \"\$HERE/pn_launcher.py\" \"\$HERE/pn_fpslocker.sh\" \"\$HERE/launcher.py\" \"\$HERE/steam_shortcut.py\"|" \
+       -e "s|cp \"\$HERE/launcher.py\" \"\$HERE/steam_shortcut.py\"|cp \"\$HERE/pn_prepare.sh\" \"\$HERE/pn_launcher.py\" \"\$HERE/pn_fpslocker.sh\" \"\$HERE/launcher.py\" \"\$HERE/steam_shortcut.py\"|" \
        -e "s|^cp -L \"\$ROOT/linux/build/sdl3/out/lib/libSDL3.so.0\" \"\$APPDIR/usr/lib/sdl3/\"$|&\ncp \"\$ROOT/linux/build/nximport/nximport_cli\" \"\$APPDIR/usr/bin/\"   # Peanuts: the importer (.nsp/.xci)|" \
        -e 's|^cp "$HERE/AppRun" "$APPDIR/AppRun"; chmod +x "$APPDIR/AppRun"$|&\n. "$HERE/pn_appdir.sh"   # Peanuts: the generic host|' "$B"
 grep -q "ROOT=\"$ROOT\"; HERE=\"$ST/appimage\"" "$B" && grep -q "^VER='" "$B" && grep -q "$URL" "$B" && grep -q 'mipmap-xxxhdpi/ic_launcher.png' "$B" &&
@@ -64,16 +64,21 @@ grep -q '^FW=.*peanutsnative/fonts' "$A" || red AppRun
 # AppRun: the profile's FPSLocker rows (linux/peanuts/pn_fpslocker.sh), after the frame rate options, as the Android app passes them; also from Steam
 sed -i 's|^\[ "${NX_HOLD60:-0}" = 1 \] \&\& gt fps_steps \&\& setdef DM_FPS_HOLD60 1$|&\n. "$APPDIR/usr/share/peanutsnative/pn_fpslocker.sh"   # Peanuts: the profile'"'"'s FPSLocker rows|' "$A"
 grep -q '^\. "$APPDIR/usr/share/peanutsnative/pn_fpslocker.sh"' "$A" || red AppRun
+# AppRun: --prepare and the picker's Prepare with the packer the AppImage carries (linux/peanuts/pn_prepare.sh), before it reads its arguments
+n=$(grep -n '^case "$1" in$' "$A" | tail -1 | cut -d: -f1); [ -n "$n" ] || red AppRun
+sed -i "$n"'i . "$APPDIR/usr/share/peanutsnative/pn_prepare.sh"   # Peanuts: Prepare' "$A"
+sed -i 's|^#   PeanutsNative.AppImage --games  .*|#   PeanutsNative.AppImage --prepare <game file> [update or DLC ...]   makes the game ready from its .nup .nsp .xci .nsz or .xcz, with no window\n&|; s|^usage() { sed -n .2,11p.|usage() { sed -n '"'2,12p'"'|' "$A"
+grep -q '^#   PeanutsNative.AppImage --prepare' "$A" && grep -q "sed -n '2,12p'" "$A" || red AppRun
 # launcher.py: Peanuts' additions (linux/peanuts/pn_launcher.py), loaded by one line before its main block; the generic host's files (linux/peanuts/pn_appdir.sh)
-cp "$ROOT/linux/peanuts/pn_launcher.py" "$ROOT/linux/peanuts/pn_appdir.sh" "$ROOT/linux/peanuts/pn_fpslocker.sh" "$ST/appimage/"
+cp "$ROOT/linux/peanuts/pn_prepare.sh" "$ROOT/linux/peanuts/pn_launcher.py" "$ROOT/linux/peanuts/pn_appdir.sh" "$ROOT/linux/peanuts/pn_fpslocker.sh" "$ST/appimage/"
 sed -i "s|^if __name__ == '__main__':$|import pn_launcher; pn_launcher.install(globals())   # Peanuts Native (linux/peanuts/build-appimage.sh)\n\nif __name__ == '__main__':|" "$L"
 grep -q '^import pn_launcher' "$L" || red launcher.py
 
 # the importer for aarch64 (engine/peanuts/import), in the cross image of linux/build.sh (made here when missing, as linux/build.sh does: a fresh machine has none)
-IMG=${NX_CROSS_IMAGE:-nx-linux-cross:24.04}
-docker image inspect "$IMG" >/dev/null 2>&1 || docker build -q -t "$IMG" "$ROOT/linux" >/dev/null
-docker run --rm -u "$(id -u):$(id -g)" -v "$ROOT":/src -w /src "$IMG" sh -c \
+. "$ROOT/linux/common.sh"
+nx_run \
   "cmake -S engine/peanuts/import -B linux/build/nximport -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=/src/linux/host/aarch64-clang.cmake >/dev/null && ninja -C linux/build/nximport nximport_cli >/dev/null"
 
+"$ROOT/linux/peanuts/pack-tools.sh" arm64   # what Prepare runs, copied into the AppImage by pn_appdir.sh
 [ "${PN_STAGE_ONLY:-0}" = 1 ] && { echo "staged: $ST"; exit 0; }
 sh "$B" $IDS
