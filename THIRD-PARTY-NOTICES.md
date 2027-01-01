@@ -1,7 +1,7 @@
 # Third-party notices
 
-The AppImage is Peanuts Native at the commit in `upstream-commit`, with the patches and `build.sh` of this repository,
-under the GPL-3.0. Upstream's own notices are in the AppImage as `NOTICE.md`; they are written for its Android app, and
+The AppImage is Peanuts Native at the commit in `upstream-commit`, with the files of `overlay/`, the edits of
+`patches/` and `build.sh` of this repository, under the GPL-3.0. Upstream's own notices are in the AppImage as `NOTICE.md`; they are written for its Android app, and
 where the two differ this file counts.
 
 Carried besides upstream's source:

@@ -1,0 +1,129 @@
+Edits of upstream's own files
+
+What the Linux host and its AppImage (overlay/) need changed in upstream's
+files: the Vulkan side takes the surface of the Linux window, and the docs
+name the Linux build. From igawa6/peanuts-native pull request 130. Drop it
+when a release has that.
+---
+diff --git a/.gitignore b/.gitignore
+index 1c2b07831feb18f0538b2ad4cb3df31144c6d2df..8d213b82efccfa45e78b3015087e7d15bdf9cdb5 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -42,3 +42,8 @@ HANDOFF*.md
+ ONDEVICE*.md
+ STUTTER-TEST*.md
+ *.internal.md
++
++# PEANUTS(linux): the aarch64 Linux host's build output and the SDL3 files copied from the device (linux/README.md), as Banana Native 0.3.40 ignores them
++linux/build/
++linux/sysroot/
++packer/dmsh_xlate_bin/dmsh_xlate-linux
+diff --git a/AGENTS.md b/AGENTS.md
+index b76beaab8e07e7b31a120452b596f7c049b3f899..38042412951f20f9ad347457a48576a67ce94f83 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -24,6 +24,7 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
+ | `packer` | the tools a build, a script or the phone runs, with the tool tests (`packer/tests`); `packer/formats` holds the shader split's container readers (`ssr_<name>.py`) |
+ | `tools/` | dev and diagnostic tools run by hand (`sdis.py`, `gpuprof.py`, `lint_python.py`); no Android build and no phone uses them |
+ | `engine/mods`, `third_party` | mod libraries; vendored code |
++| `linux/` | the aarch64 Linux host and its AppImage, from Banana Native; `linux/peanuts` holds Peanuts' own additions ([LINUX.md](peanuts-docs/development/LINUX.md)) |
+ | `kits/` | the notes of every build kit and mod kit, the signing key's public half, and `kits/tables` ([tables.md](peanuts-docs/development/tables.md)) |
+ | `release/` | the lists a release is made from: games, release titles, contributors, seed checksums, gate numbers |
+ | `scripts/` | every script a person runs: the PC packer (`peanuts-packer.*`), `pr_ready.py`, `check-publish.sh`, `kits.py` |
+diff --git a/engine/gfx/vk_android/vka.h b/engine/gfx/vk_android/vka.h
+index 28b190a6d4b89cc7a9151802dc304f16088d7949..6349c7e5f326118bc39ce8acace14b6946afe2ac 100644
+--- a/engine/gfx/vk_android/vka.h
++++ b/engine/gfx/vk_android/vka.h
+@@ -168,6 +168,14 @@ extern vka_dev V;
+ // system libvulkan.so. vka_driver_open returns the libvulkan handle (NULL = use the system one); vka_driver_tag is a file-name-safe name of the custom driver in use, NULL for the system's
+ void *vka_driver_open(void);
+ const char *vka_driver_tag(void);
++// PEANUTS begin(linux): Banana Native 0.3.44's loader name. The system's Vulkan loader, opened when no custom driver is (vka_dev.c, vka_readiness.c): libvulkan.so
++// on Android (the NDK's name); libvulkan.so.1 on Linux, the loader's soname, since a desktop distribution has libvulkan.so only with its -dev package
++#ifdef NX_LINUX
++#define VKA_SYSTEM_LOADER "libvulkan.so.1"
++#else
++#define VKA_SYSTEM_LOADER "libvulkan.so"
++#endif
++// PEANUTS end
+ int vka_init(void);   // 1 = the device is up (idempotent, any thread); 0 = no Vulkan: every op logs and does nothing
+ #include "vka_fpenv.h"
+ // The host's FPCR (0) on this thread (vka_fpenv.h): who names a thread the host made, logged the first few times one started with the game's FPCR (NULL: not logged);
+diff --git a/engine/gfx/vk_android/vka_dev.c b/engine/gfx/vk_android/vka_dev.c
+index 47f35a6fc484881542628325d9a32fb3cfdb3617..540cd9aa765b9ef6315bc97c738e6f3ba79abf3f 100644
+--- a/engine/gfx/vk_android/vka_dev.c
++++ b/engine/gfx/vk_android/vka_dev.c
+@@ -167,7 +167,7 @@ static void desc_lock_install(const char *driver_name) {
+ 
+ static int init_once(void) {
+     void *lib = vka_driver_open();   // DM_VK_DRIVER: a custom driver through libadrenotools (vka_driver.c); NULL = the system's
+-    if (!lib) lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
++    if (!lib) lib = dlopen(VKA_SYSTEM_LOADER, RTLD_NOW | RTLD_LOCAL);   // PEANUTS(linux): Banana Native 0.3.44: libvulkan.so.1 on Linux (vka.h)
+     if (!lib || !(vk.vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr"))) { VRED("no libvulkan.so: %s", dlerror()); return 0; }
+ #define G(f) vk.f = (PFN_##f)vk.vkGetInstanceProcAddr(NULL, #f);
+     VKA_GLOBAL_FNS(G)
+@@ -178,6 +178,9 @@ static int init_once(void) {
+     VkExtensionProperties *ie = calloc(ne ? ne : 1, sizeof *ie); vk.vkEnumerateInstanceExtensionProperties(NULL, &ne, ie);
+     const char *iext[4]; uint32_t niext = 0;
+     if (has_ext(ie, ne, VK_KHR_SURFACE_EXTENSION_NAME) && has_ext(ie, ne, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)) { iext[niext++] = VK_KHR_SURFACE_EXTENSION_NAME; iext[niext++] = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME; V.has_android_surface = 1; }
++#ifdef NX_LINUX   // PEANUTS(linux): Banana Native 0.3.40's hook (#335): the window's surface extensions come from the front end (linux/host/front_sdl.c); has_android_surface then means "a surface can be made"
++    { extern int nx_linux_vk_instance_exts(const char **out, int max); niext = (uint32_t)nx_linux_vk_instance_exts(iext, 4); V.has_android_surface = niext > 0; }
++#endif
+     free(ie);
+     const char *layer = "VK_LAYER_KHRONOS_validation"; uint32_t nlayer = 0;
+     const char *ve = getenv("DM_VK_VALIDATE");
+@@ -224,6 +227,12 @@ static int init_once(void) {
+       if (qn) VLOG("device extensions of the vendor:%s", q); }
+     int swap = has_ext(de, nde, VK_KHR_SWAPCHAIN_EXTENSION_NAME), map2 = has_ext(de, nde, VK_KHR_MAP_MEMORY_2_EXTENSION_NAME), placed = map2 && has_ext(de, nde, VK_EXT_MAP_MEMORY_PLACED_EXTENSION_NAME);
+     V.display_timing = swap && has_ext(de, nde, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
++#ifdef NX_LINUX   // PEANUTS(linux): Banana Native 0.3.40's hook (#335)
++    // Linux: VK_GOOGLE_display_timing is there only when Gamescope's Vulkan layer is (Mesa's X11 and Wayland WSI have none). With present times given through it,
++    // on Turnip (Adreno 740 at its full clock) the GPU faulted at the 15th present or the encoder hung in the driver within seconds; without them the same layer
++    // presents fine. Not used unless NX_VK_DISPLAY_TIMING=1 (linux/README.md)
++    { const char *e = getenv("NX_VK_DISPLAY_TIMING"); if (!(e && *e == '1')) V.display_timing = 0; }
++#endif
+     if (swap) dext[ndext++] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+     if (map2) dext[ndext++] = VK_KHR_MAP_MEMORY_2_EXTENSION_NAME;
+     if (placed) dext[ndext++] = VK_EXT_MAP_MEMORY_PLACED_EXTENSION_NAME;
+diff --git a/engine/gfx/vk_android/vka_present.c b/engine/gfx/vk_android/vka_present.c
+index 8a6852ebba9f71f4e553713afbe6063cd26096bf..417f85e3ea1ed1329643c4fb656a2601205f02d9 100644
+--- a/engine/gfx/vk_android/vka_present.c
++++ b/engine/gfx/vk_android/vka_present.c
+@@ -824,7 +824,12 @@ static void window_take(void) {   // g_pmu held
+     g_win = w; g_fps_set = 0;
+     if (w && V.has_android_surface) {
+         VkAndroidSurfaceCreateInfoKHR si = {VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, .window = w};
++#ifdef NX_LINUX   // PEANUTS(linux): Banana Native 0.3.40's hook (#335): the surface comes from the front end (linux/host/front_sdl.c)
++        extern int nx_linux_vk_surface(ANativeWindow *w, void *instance, void *surface_out); (void)si;
++        VkResult r = nx_linux_vk_surface(w, V.inst, &g_surf) ? VK_ERROR_INITIALIZATION_FAILED : VK_SUCCESS; VkBool32 ok = VK_FALSE;
++#else   // PEANUTS(linux)
+         VkResult r = vk.vkCreateAndroidSurfaceKHR(V.inst, &si, NULL, &g_surf); VkBool32 ok = VK_FALSE;
++#endif   // PEANUTS(linux)
+         if (!r) vk.vkGetPhysicalDeviceSurfaceSupportKHR(V.pd, V.qf, g_surf, &ok);
+         if (r || !ok) { VRED("surface on window %p: %d, present support %d", (void *)w, r, ok); if (!r) vk.vkDestroySurfaceKHR(V.inst, g_surf, NULL); g_surf = VK_NULL_HANDLE; }
+         else swap_create();
+diff --git a/engine/gfx/vk_android/vka_readiness.c b/engine/gfx/vk_android/vka_readiness.c
+index d15c24ddad5515505cc4a0c23766c80015b0494d..00bbae39604edd72678ef580d85354a4999a626a 100644
+--- a/engine/gfx/vk_android/vka_readiness.c
++++ b/engine/gfx/vk_android/vka_readiness.c
+@@ -112,7 +112,7 @@ __attribute__((visibility("default"))) int nxhost_vk_readiness(char *buf, int n)
+     if (!buf || n < 64) return -1;
+     outbuf o = {buf, n, 0}; buf[0] = 0;
+     void *lib = vka_driver_open();   // the custom driver when DM_VK_DRIVER names one (opened once per process: the replay gets the same library)
+-    if (!lib) lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
++    if (!lib) lib = dlopen(VKA_SYSTEM_LOADER, RTLD_NOW | RTLD_LOCAL);   // PEANUTS(linux): Banana Native 0.3.44: libvulkan.so.1 on Linux (vka.h)
+     PFN_vkGetInstanceProcAddr gipa = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : NULL;
+     if (!gipa) { put(&o, "error=no Vulkan library (libvulkan.so)\n"); return 1; }
+     put_str(&o, "driver.custom", vka_driver_tag() ? vka_driver_tag() : "");
+diff --git a/peanuts-docs/development/README.md b/peanuts-docs/development/README.md
+index 7b936435890a137b20368cc7f3c783a50910ad37..f4f8dfbf8d6cccbfd0eb1bbadc736454cb880089 100644
+--- a/peanuts-docs/development/README.md
++++ b/peanuts-docs/development/README.md
+@@ -29,6 +29,7 @@ Building, testing and changing the app, its games and its kits. How a change get
+ | [naming.md](naming.md) | What new code is named: the prefix of each subsystem, switches, files, tests, and the old names that stay |
+ | [hooks.md](hooks.md) | Where Peanuts code hooked into the files that came from Banana Native, as of the detach on 2026-12-02: kept as history |
+ | [rust.md](rust.md) | The Rust code in `crates/`: the toolchain every build needs, the APK's Rust step, the checks, the dependencies |
++| [LINUX.md](LINUX.md) | The aarch64 Linux AppImage: what it does, building it, running it on a device |
+ | [development.md](development.md) | The engine's developer guide: building, the packing script's options, running games on the Mac, the regression harness, default gates |
+ | [app/README.md](../../app/README.md) | The Android part: the launcher, the host, building the APK, GPU drivers |
+ | [android/TESTING.md](android/TESTING.md) | Testing on a device: installing, logs, switches, saves |

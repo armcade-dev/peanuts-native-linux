@@ -12,13 +12,19 @@ No game files or keys are here or in the AppImage: a game is prepared on the dev
 
 Upstream's release at the commit in [`upstream-commit`](upstream-commit), plus:
 
-| Patch | Why |
-|---|---|
-| `0001-linux-host-and-appimage` | The Linux host and its AppImage: [pull request 130](https://github.com/igawa6/peanuts-native/pull/130), Banana Native's `linux/` adapted |
-| `0002-appimage-carry-the-packer` | Preparing a game needs no network and no installed tool, takes `.nsp`/`.xci` too, runs without a window (`--prepare`) and translates shaders on every core |
-| `0003-armv8.2-and-split-debug-info` | The host is compiled for ARMv8.2-A (Snapdragon 865 and later), and its debug information ships separately, as `nxhost_generic.debug`: 15 MB less to download |
+- [`overlay/`](overlay), the files it does not have, at their place in its tree: the Linux host and its AppImage. They
+  started as [pull request 130](https://github.com/igawa6/peanuts-native/pull/130) at the commit in
+  [`pr130-commit`](pr130-commit), Banana Native's `linux/` adapted, and are edited here as any other file. The build
+  stops when upstream has one of them too.
+- [`patches/`](patches), the edits of its own files. One that no longer applies stops the build.
 
-A patch that no longer applies stops the build.
+| Ours over the pull request | Why |
+|---|---|
+| The AppImage carries the packer | Preparing a game needs no network and no installed tool, takes `.nsp`/`.xci` too, runs without a window (`--prepare`) and translates shaders on every core |
+| ARMv8.2-A, separate debug information | For Snapdragon 865 and later; `nxhost_generic.debug` ships separately: 15 MB less to download |
+
+To take a later state of the pull request: in a clone that has both, `git diff --binary $(cat pr130-commit) <new head> --
+linux engine/peanuts/linux`, apply it here with `git apply --3way --directory=overlay`, and update `pr130-commit`.
 
 ## Build
 
