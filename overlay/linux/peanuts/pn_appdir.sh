@@ -32,4 +32,5 @@ python3 -B "$ROOT/linux/peanuts/games_list.py" "$APPDIR" > "$APPDIR/usr/share/pe
 # Licences, and where the source is (SOURCE and THIRD-PARTY-NOTICES.md: written by the repository that builds this)
 DOC="$APPDIR/usr/share/doc/peanutsnative"; mkdir -p "$DOC"
 cp "$ROOT/app/NOTICE.md" "$DOC/"; cp "$ROOT/third_party/zerofg/LICENSE" "$DOC/Apache-2.0.txt"; cp "$ROOT/linux/build/sdl3/src/LICENSE.txt" "$DOC/SDL3.txt"
+if [ "${NX_NO_FFMPEG:-0}" != 1 ]; then FF=$("$ROOT/linux/build-ffmpeg.sh"); cp "$ROOT/${FF%/out}/src/COPYING.LGPLv2.1" "$DOC/FFmpeg-LGPL-2.1.txt"; fi
 for f in SOURCE THIRD-PARTY-NOTICES.md; do [ ! -f "$ROOT/linux/peanuts/$f" ] || cp "$ROOT/linux/peanuts/$f" "$DOC/"; done

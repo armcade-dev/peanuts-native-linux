@@ -13,6 +13,7 @@ Carried besides upstream's source:
 | SPIRV-Tools (`libSPIRV-Tools-shared.so`) | Fedora 41's package, unmodified | Apache-2.0 |
 | .NET 10 runtime, compiled into `libdmsh_xlate.so` | [dotnet/runtime](https://github.com/dotnet/runtime) | MIT, © .NET Foundation and Contributors |
 | SDL 3 (`libSDL3.so.0`) | [libsdl-org/SDL](https://github.com/libsdl-org/SDL), unmodified | zlib |
+| FFmpeg 8.1.4 (`libavcodec`, its H.264 and AAC decoders only), linked into the host | [ffmpeg.org](https://ffmpeg.org), unmodified; built by `linux/build-ffmpeg.sh`, its source beside each release | LGPL-2.1-or-later |
 | Noto Sans | In upstream's source | OFL-1.1 |
 | AppImage runtime | [AppImage/type2-runtime](https://github.com/AppImage/type2-runtime) | MIT |
 

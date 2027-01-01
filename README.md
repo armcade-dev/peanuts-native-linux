@@ -22,6 +22,8 @@ Upstream's release at the commit in [`upstream-commit`](upstream-commit), plus:
 |---|---|
 | The AppImage carries the packer | Preparing a game needs no network and no installed tool, takes `.nsp`/`.xci` too, runs without a window (`--prepare`) and translates shaders on every core |
 | ARMv8.2-A, separate debug information | For Snapdragon 865 and later; `nxhost_generic.debug` ships separately: 15 MB less to download |
+| H.264 and AAC movies | FFmpeg's decoders, as in Banana Native: without them Mario Kart 8 Deluxe stops at a menu that waits for a movie |
+| The game is suspended while the system sleeps | It saw the whole sleep pass at once on waking, and its own watchdog can end it; Banana Native's |
 
 To take a later state of the pull request: in a clone that has both, `git diff --binary $(cat pr130-commit) <new head> --
 linux engine/peanuts/linux`, apply it here with `git apply --3way --directory=overlay`, and update `pr130-commit`.
@@ -81,7 +83,8 @@ An ARMv8.2-A CPU (Snapdragon 865 or later), glibc 2.38, libstdc++ of GCC 13, lib
 | Game | Where | Result |
 |---|---|---|
 | Metroid Dread 2.1.0 | AYN Odin 3, ArmadaOS (Mesa 26.3.1) | Prepared in 60 s. 60 fps over the first 5 minutes of play; saves, and goes on after a suspend |
-| Mario Kart 8 Deluxe 4.0.1 | The same | Prepared from its `.nup` in 143 s. Starts, 60 fps in its demo; not played yet |
+| Mario Kart 8 Deluxe 4.0.1 | The same | Prepared from its `.nup` in 143 s. Menus with their movies, 60 fps; no race played yet |
+| Metroid Prime Remastered 1.0.0 | The same | Prepared from its `.nsp`. Title and menu movies (1600×900, 3 ms a picture), 60 fps; not played further |
 | Hades II 1.0 | arm64 AppImage under qemu, preparing only | The same pack as with the x64 tools |
 | Pokémon: Let's Go, Pikachu! 1.0.2 | x64 tools, preparing only | 11,160 shaders valid |
 

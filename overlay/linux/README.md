@@ -21,8 +21,10 @@ stay open for a while.
 Works: the Vulkan replay on Turnip, sound (SDL3 audio, PipeWire), gamepads, touch and rumble (SDL3), saves, `.nup` game
 files and their add-ons, the replay's selftest (`--vk-selftest`).
 
-Missing: H.264 / AAC (no AMediaCodec: `linux/shim/shim_media.c` is a stub; Mario Kart World's intros and cutscenes play
-without it), motion sensors (SDL3 can read a pad's own gyro, but the Odin 2 Pro's built-in pad exposes none on this image), host
+Movies: H.264 pictures and AAC sound are decoded on the CPU by FFmpeg's libavcodec, linked in (`linux/build-ffmpeg.sh`,
+`engine/host/plat/movie_avc_ffmpeg.c`, `aac_ffmpeg.c`); pictures that are not 8-bit 4:2:0 are not shown.
+
+Missing: motion sensors (SDL3 can read a pad's own gyro, but the Odin 2 Pro's built-in pad exposes none on this image), host
 unit tests run on Linux, and the run-time shader layer's builds ("shaders are built while you play", `peanuts-docs/development/android/SHADERS.md`): the host
 writes the layer's requests (`DM_VK_LAYER`), but on Android the app runs `packer/shader_layer.py` for them while the game
 plays, and nothing on Linux does that yet. So a game prepared on Linux gets the whole shader set, as before 0.3.40 (a pack made
@@ -39,6 +41,9 @@ without shaders draws nothing for the shaders it lacks).
 - `linux/host/front_sdl.c` stands in for the Android launcher: SDL3 window, gamepads, touch, rumble, forwarded to the
   functions of `engine/host/android/input_android.h`. On X11 the Vulkan surface is an xcb one on its own connection (sharing
   SDL's Xlib connection with the presenting thread froze or crashed under Gamescope).
+- `linux/host/sleep_logind.c`: the game is suspended while the system sleeps, as the Android app is in the background
+  (`nxhost_lifecycle`). logind's `PrepareForSleep` signal starts and ends it, and a delay lock holds the sleep until the
+  game is suspended (libdbus, opened at run time). Without libdbus or logind nothing is watched.
 - `linux/host/tls_slot.c`: rewritten game code reads its thread slots through `[tpidr_el0 + 0x10]` (Bionic's
   `TLS_SLOT_APP`). With glibc that word is the first thread-local variable of the executable, so the host is an
   executable (not a shared library), this file is linked first, and `main_linux.c` checks the address at start. That is
